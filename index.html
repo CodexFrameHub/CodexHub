@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodexHub</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d16;color:#e5e7eb;font-family:Arial,sans-serif}
+header{padding:18px;background:#111827;border-bottom:1px solid #263449;display:flex;justify-content:space-between}
+.logo{color:#60a5fa;font-size:24px;font-weight:bold}
+.container{max-width:1100px;margin:auto;padding:20px}
+p{color:#94a3b8}
+.toolbar,.actions{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+button,select{background:#1e293b;color:white;border:1px solid #334155;padding:12px;border-radius:7px}
+button{cursor:pointer}
+button.primary{background:#2563eb}
+.editor,.panel{background:#111827;border:1px solid #334155;border-radius:10px;overflow:hidden;margin-top:15px}
+.editor-title,.panel-title{padding:13px;background:#172033;color:#93c5fd}
+textarea{width:100%;height:330px;background:#0b1220;color:#d1e7ff;border:0;padding:16px;resize:vertical;outline:none;font:14px monospace}
+#result{padding:15px;min-height:70px;white-space:pre-wrap;overflow-wrap:anywhere;color:#86efac;font-family:monospace}
+iframe{width:100%;height:300px;background:white;border:0}
+.ai{padding:18px;background:#111827;border:1px solid #334155;border-radius:10px;margin-top:20px}
+footer{text-align:center;padding:25px;color:#64748b;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">CodexHub</div>
+<span>Developer Workspace</span>
+</header>
+
+<div class="container">
+<h2>Bem-vindo ao CodexHub</h2>
+<p>Seu ambiente de programação.</p>
+
+<div class="toolbar">
+<select id="language" onchange="changeLanguage()">
+<option value="python">Python</option>
+<option value="html">HTML</option>
+<option value="css">CSS</option>
+<option value="javascript">JavaScript</option>
+</select>
+<button onclick="saveCode()">Salvar</button>
+<button onclick="loadCode()">Carregar</button>
+</div>
+
+<div class="editor">
+<div class="editor-title" id="filename">main.py</div>
+<textarea id="code" spellcheck="false">nome = "Mundo"
+print("Olá,", nome)</textarea>
+</div>
+
+<div class="actions">
+<button class="primary" onclick="runCode()">▶ Executar</button>
+<button onclick="clearOutput()">Limpar terminal</button>
+</div>
+
+<div class="panel">
+<div class="panel-title">Terminal / Resultado</div>
+<div id="result">Aguardando execução...</div>
+</div>
+
+<div class="panel" id="previewBox" hidden>
+<div class="panel-title">Prévia do projeto</div>
+<iframe id="preview" sandbox="allow-scripts"></iframe>
+</div>
+
+<div class="ai">
+<h3 style="color:#60a5fa">COdexHub## AI</h3>
+<p>Assistente inteligente — integração com API será adicionada posteriormente.</p>
+</div>
+</div>
+
+<footer>CodexHub © 2026</footer>
+
+<script>
+const code=document.getElementById("code");
+const result=document.getElementById("result");
+const language=document.getElementById("language");
+const filename=document.getElementById("filename");
+
+let pyodide=null;
+
+const examples={
+python:'nome = "Mundo"\nprint("Olá,", nome)',
+html:'<h1>Meu primeiro site</h1>\n<p>Feito no CodexHub!</p>',
+css:'body {\n background: #111827;\n color: white;\n}',
+javascript:'let nome = "Mundo";\nconsole.log("Olá, " + nome);'
+};
+
+const extensions={
+python:"main.py",
+html:"index.html",
+css:"style.css",
+javascript:"main.js"
+};
+
+function changeLanguage(){
+const lang=language.value;
+filename.textContent=extensions[lang];
+code.value=examples[lang];
+document.getElementById("previewBox").hidden=true;
+clearOutput();
+}
+
+function saveCode(){
+localStorage.setItem("codexhub_"+language.value,code.value);
+result.textContent="Código salvo neste navegador!";
+}
+
+function loadCode(){
+const saved=localStorage.getItem("codexhub_"+language.value);
+if(saved!==null){
+code.value=saved;
+result.textContent="Código carregado!";
+}else{
+result.textContent="Nenhum código salvo.";
+}
+}
+
+function clearOutput(){
+result.textContent="";
+}
+
+async function runPython(source){
+result.textContent="Carregando Python...";
+
+try{
+if(!pyodide){
+const script=document.createElement("script");
+script.src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js";
+document.head.appendChild(script);
+
+await new Promise((resolve,reject)=>{
+script.onload=resolve;
+script.onerror=reject;
+});
+
+pyodide=await loadPyodide();
+}
+
+let output="";
+
+pyodide.setStdout({
+batched:text=>output+=text+"\n"
+});
+
+pyodide.setStderr({
+batched:text=>output+=text+"\n"
+});
+
+await pyodide.runPythonAsync(source);
+result.textContent=output||"Executado sem saída.";
+
+}catch(error){
+result.textContent="Erro: "+error.message;
+}
+}
+
+function runCode(){
+const lang=language.value;
+const source=code.value;
+
+if(!source.trim()){
+result.textContent="Digite algum código.";
+return;
+}
+
+if(lang==="python"){
+runPython(source);
+return;
+}
+
+if(lang==="javascript"){
+try{
+const logs=[];
+const safeConsole={
+log:(...args)=>logs.push(args.map(String).join(" "))
+};
+const execute=new Function("console",source);
+execute(safeConsole);
+result.textContent=logs.join("\n")||"Executado sem saída.";
+}catch(error){
+result.textContent="Erro: "+error.message;
+}
+return;
+}
+
+if(lang==="html"){
+document.getElementById("previewBox").hidden=false;
+document.getElementById("preview").srcdoc=source;
+result.textContent="Prévia HTML gerada!";
+return;
+}
+
+if(lang==="css"){
+document.getElementById("previewBox").hidden=false;
+document.getElementById("preview").srcdoc=
+"<style>"+source+"</style><h2>Prévia CSS</h2><p>CodexHub</p>";
+result.textContent="Prévia CSS gerada!";
+}
+}
+
+</script>
+</body>
+</html>
