@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodexHub</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0b1020;color:#eef2ff;
+ font-family:Arial,sans-serif
+}
+header{
+ padding:22px;background:#111a30;
+ border-bottom:1px solid #26334f
+}
+h1{margin:0;color:#72a7ff;font-size:27px}
+header p{color:#aab6cc}
+main{max-width:950px;margin:auto;padding:20px}
+.panel{
+ background:#131d33;border:1px solid #293957;
+ border-radius:14px;padding:17px;margin-bottom:18px
+}
+h2{font-size:19px}
+textarea{
+ width:100%;min-height:220px;resize:vertical;
+ background:#080d19;color:#b9e3ff;
+ border:1px solid #344563;border-radius:9px;
+ padding:14px;font:14px monospace;outline:none
+}
+button{
+ background:#397cf6;color:white;border:0;
+ border-radius:8px;padding:12px 18px;
+ font-weight:bold;margin:8px 5px 0 0
+}
+button:disabled{opacity:.5}
+#output{
+ min-height:100px;white-space:pre-wrap;
+ background:#080d19;padding:14px;
+ border-radius:9px;color:#8df0ad;
+ font-family:monospace;overflow-wrap:anywhere
+}
+#status{color:#aab6cc;font-size:13px}
+footer{text-align:center;color:#8290aa;padding:25px}
+</style>
+</head>
+<body>
+<header>
+ <h1>⌘ CodexHub</h1>
+ <p>Seu espaço para programar, testar e criar.</p>
+</header>
+
+<main>
+ <section class="panel">
+  <h2>Editor Python</h2>
+  <p>Escreva seu código e execute diretamente no navegador.</p>
+  <textarea id="code" spellcheck="false">print("Olá! Bem-vindo ao CodexHub.")
+
+nome = "Programador"
+print("Olá,", nome)</textarea>
+  <button id="run" onclick="executar()">▶ Executar Python</button>
+  <button onclick="limpar()">Limpar saída</button>
+  <p id="status">Aguardando execução.</p>
+ </section>
+
+ <section class="panel">
+  <h2>Terminal / Resultado</h2>
+  <div id="output">O resultado aparecerá aqui...</div>
+ </section>
+
+ <section class="panel">
+  <h2>Sobre o projeto</h2>
+  <p>O CodexHub está sendo desenvolvido para oferecer ferramentas de programação, testes e desenvolvimento em um só lugar.</p>
+  <p>Versão 1.0 — Em desenvolvimento.</p>
+ </section>
+</main>
+
+<footer>CodexHub © 2026</footer>
+
+<script>
+let pyodide = null;
+
+async function executar(){
+ const botao=document.getElementById("run");
+ const saida=document.getElementById("output");
+ const status=document.getElementById("status");
+
+ botao.disabled=true;
+ saida.textContent="";
+ status.textContent="Carregando ambiente Python...";
+
+ try{
+  if(!pyodide){
+   pyodide=await loadPyodide();
+  }
+
+  let codigo=document.getElementById("code").value;
+  let resultado=await pyodide.runPythonAsync(
+   `import sys
+from io import StringIO
+_saida = StringIO()
+sys.stdout = _saida
+try:
+ exec(${JSON.stringify(codigo)})
+finally:
+ sys.stdout = sys.__stdout__
+_saida.getvalue()`
+  );
+
+  saida.textContent=resultado || "Executado sem saída.";
+  status.textContent="Execução concluída.";
+ }catch(erro){
+  saida.textContent=String(erro);
+  status.textContent="Ocorreu um erro.";
+ }finally{
+  botao.disabled=false;
+ }
+}
+
+function limpar(){
+ document.getElementById("output").textContent="";
+ document.getElementById("status").textContent="Saída limpa.";
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+</body>
+</html>
